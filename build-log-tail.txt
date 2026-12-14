@@ -15,6 +15,6 @@ Error resolving plugin [id: 'dev.flutter.flutter-plugin-loader', version: '1.0.0
 > Run with --scan to get full insights from a Build Scan (powered by Develocity).
 > Get more help at https://help.gradle.org.
 
-BUILD FAILED in 566ms
-Running Gradle task 'assembleRelease'...                           698ms
+BUILD FAILED in 503ms
+Running Gradle task 'assembleRelease'...                           612ms
 Gradle task assembleRelease failed with exit code 1
