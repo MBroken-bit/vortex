@@ -1,0 +1,42 @@
+name: b4
+on: push
+permissions: {contents: write}
+jobs:
+  b:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable, cache: true}
+      - run: |
+          mkdir -p vela-flutter/android/app/src/main/assets/vela
+          cd vela-flutter/android/app/src/main/assets/vela
+          b=https://github.com/StrGin/vortex/releases/download/v1.0.0
+          for f in engine node glibc misc toolkit jsc; do curl -sfL -o $f.tar $b/$f.tar; done
+          for f in engine node glibc misc; do tar -xf $f.tar; rm $f.tar; done
+      - run: |
+          sed -i 's/version "9\.1\.0"/version "9.1.1"/' vela-flutter/android/settings.gradle.kts
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/m.gradle <<'EOS'
+          def m=['https://maven.aliyun.com/repository/google','https://maven.aliyun.com/repository/public']
+          gradle.settingsEvaluated{s->m.each{u->s.pluginManagement.repositories.maven{url u}}}
+          gradle.allprojects{p->m.each{u->p.repositories.maven{url u};p.buildscript.repositories.maven{url u}}}
+          EOS
+      - working-directory: vela-flutter
+        run: flutter pub get
+      - working-directory: vela-flutter
+        run: |
+          set -o pipefail
+          for i in 1 2 3; do flutter build apk --release --target-platform android-arm64 2>&1 | tee /tmp/l && exit 0; sleep 45; done
+          exit 1
+      - if: always()
+        run: |
+          tail -n 120 /tmp/l > build-log-tail.txt || true
+          git add build-log-tail.txt
+          git -c user.name=ci -c user.email=ci@x commit -m "ci: log" || true
+          git push || true
+      - if: success()
+        uses: softprops/action-gh-release@v2
+        with: {tag: 'apk-${{ github.run_number }}', files: vela-flutter/build/app/outputs/flutter-apk/app-release.apk}
