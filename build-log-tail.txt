@@ -24,8 +24,8 @@ Error resolving plugin [id: 'dev.flutter.flutter-plugin-loader', version: '1.0.0
 > Run with --scan to get full insights from a Build Scan (powered by Develocity).
 > Get more help at https://help.gradle.org.
 
-BUILD FAILED in 31s
-Running Gradle task 'assembleRelease'...                           33.0s
+BUILD FAILED in 6s
+Running Gradle task 'assembleRelease'...                            6.7s
 [!] Gradle threw an error while downloading artifacts from the network.
 Retrying Gradle Build: #1, wait time: 100ms
 Running Gradle task 'assembleRelease'...                        
@@ -55,6 +55,6 @@ Error resolving plugin [id: 'dev.flutter.flutter-plugin-loader', version: '1.0.0
 > Get more help at https://help.gradle.org.
 
 BUILD FAILED in 6s
-Running Gradle task 'assembleRelease'...                            6.8s
+Running Gradle task 'assembleRelease'...                            6.7s
 [!] Gradle threw an error while downloading artifacts from the network.
 Gradle task assembleRelease failed with exit code 1
