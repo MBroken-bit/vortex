@@ -441,6 +441,27 @@ class VelaProjects {
       _call<Map<Object?, Object?>>('importRpkFromStorage', {'srcPath': srcPath, 'name': name})
           .then((_) => refresh());
 
+  /// 选一个 rpk 快应用包，直接装进模拟器并启动（不走工程/构建流程）。
+  /// 用户取消返回 null；否则返回原生结果 {ok, package, msg...}。
+  Future<Map<Object?, Object?>?> pickAndInstallRpk({String? imageType}) async {
+    busy = true;
+    onChange();
+    final r = await _call<Map<Object?, Object?>>('pickRpk', {
+      if (imageType != null) 'imageType': imageType,
+    });
+    busy = false;
+    if (r != null) {
+      final pkg = '${r['package'] ?? ''}';
+      if (r['ok'] == true) {
+        log('✅ 已导入并安装 rpk：$pkg');
+      } else {
+        log('❌ 导入 rpk 失败：${r['msg'] ?? '未知原因'}');
+      }
+    }
+    onChange();
+    return r;
+  }
+
   Future<void> installToolchain() async {
     busy = true;
     onChange();

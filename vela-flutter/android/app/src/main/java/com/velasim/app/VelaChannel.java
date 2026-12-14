@@ -477,6 +477,93 @@ public final class VelaChannel {
             });
             return;
         }
+        // 导入 rpk：选文件 → 读包名 → 直接装进模拟器并启动（不走工程/构建流程）。
+        if ("pickRpk".equals(method)) {
+            main.post(new Runnable() {
+                @Override
+                public void run() {
+                    boolean started = VelaFlutterActivity.pickRpk(new UriPick() {
+                        @Override
+                        public void onPicked(Uri uri) {
+                            if (uri == null) {
+                                result.success(null);
+                                return;
+                            }
+                            new Thread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    try {
+                                        File tmp = new File(ctx.getCacheDir(),
+                                                "import-" + System.currentTimeMillis() + ".rpk");
+                                        InputStream in = ctx.getContentResolver().openInputStream(uri);
+                                        if (in == null) {
+                                            throw new IOException("读不到选中的文件");
+                                        }
+                                        OutputStream os = new FileOutputStream(tmp);
+                                        try {
+                                            byte[] buf = new byte[128 * 1024];
+                                            int n;
+                                            while ((n = in.read(buf)) > 0) {
+                                                os.write(buf, 0, n);
+                                            }
+                                        } finally {
+                                            VelaUtil.closeQuietly(in);
+                                            VelaUtil.closeQuietly(os);
+                                        }
+                                        String pkg = rpkPackage(tmp);
+                                        if (pkg == null || pkg.isEmpty()) {
+                                            throw new IOException(
+                                                    "不是有效的 rpk：读不到 manifest.json 里的 package");
+                                        }
+                                        final String image = str(args, "imageType");
+                                        Map<String, Object> r = VelaDeploy.installAndLaunch(
+                                                tmp, pkg, adbPort(), VelaDeploy.freePort(),
+                                                true, isPreImage(image),
+                                                new VelaDeploy.Log() {
+                                                    @Override
+                                                    public void line(String s) {
+                                                        Map<String, Object> ev =
+                                                                new LinkedHashMap<>();
+                                                        ev.put("project", "rpk");
+                                                        ev.put("phase", "deploy");
+                                                        ev.put("line", s);
+                                                        emit("build", ev);
+                                                    }
+                                                });
+                                        if (r == null) {
+                                            r = new LinkedHashMap<>();
+                                            r.put("ok", false);
+                                            r.put("msg", "安装没有返回结果");
+                                        }
+                                        r.put("package", pkg);
+                                        final Object out = r;
+                                        Map<String, Object> ev = new LinkedHashMap<>();
+                                        ev.put("package", pkg);
+                                        ev.put("ok", out instanceof Map && Boolean.TRUE.equals(
+                                                ((Map<?, ?>) out).get("ok")));
+                                        ev.put("msg", out instanceof Map
+                                                ? ((Map<?, ?>) out).get("msg") : null);
+                                        emit("installed", ev);
+                                        main.post(new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                result.success(out);
+                                            }
+                                        });
+                                    } catch (Throwable t) {
+                                        failLater(result, method, t);
+                                    }
+                                }
+                            }, "vela-pickRpk").start();
+                        }
+                    });
+                    if (!started) {
+                        result.success(null);
+                    }
+                }
+            });
+            return;
+        }
         Worker w = workerFor(method);
         if (w == null) {
             result.notImplemented();
@@ -1780,6 +1867,43 @@ public final class VelaChannel {
             return (Map<String, Object>) args;
         }
         return null;
+    }
+
+    /** 从 rpk（zip 容器）里的 manifest.json 读 package。读不到返回 null。 */
+    private static String rpkPackage(File rpk) {
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(rpk)) {
+            java.util.zip.ZipEntry e = z.getEntry("manifest.json");
+            if (e == null) {
+                e = z.getEntry("src/manifest.json");
+            }
+            if (e == null) {
+                return null;
+            }
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            try (InputStream in = z.getInputStream(e)) {
+                byte[] b = new byte[8192];
+                int n;
+                while ((n = in.read(b)) > 0) {
+                    bo.write(b, 0, n);
+                }
+            }
+            String json = new String(bo.toByteArray(), "UTF-8");
+            int i = json.indexOf("\"package\"");
+            if (i < 0) {
+                return null;
+            }
+            int q1 = json.indexOf('"', json.indexOf(':', i) + 1);
+            if (q1 < 0) {
+                return null;
+            }
+            int q2 = json.indexOf('"', q1 + 1);
+            if (q2 < 0) {
+                return null;
+            }
+            return json.substring(q1 + 1, q2);
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     private static String str(Object args, String key) {

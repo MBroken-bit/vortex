@@ -70,6 +70,19 @@ public class VelaFlutterActivity extends FlutterActivity {
         return pick(REQ_ZIP, i, cb);
     }
 
+    /**
+     * 拉起文件选择器挑一个 rpk（快应用包）。rpk 是 zip 容器，但很多 ROM 把它判成
+     * octet-stream 或干脆没有 MIME，所以白名单里放常见的几个，主类型用通配符。
+     */
+    static boolean pickRpk(VelaChannel.UriPick cb) {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                "application/octet-stream", "application/zip", "application/x-zip-compressed"});
+        return pick(REQ_ZIP, i, cb);
+    }
+
     private static boolean pick(int req, Intent intent, VelaChannel.UriPick cb) {
         VelaFlutterActivity a = current;
         if (a == null || a.isFinishing()) {

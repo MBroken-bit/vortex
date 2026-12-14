@@ -203,6 +203,11 @@ class _ProjectsScreenState extends State<ProjectsScreen>
                     icon: const Icon(Icons.folder_zip_outlined, size: 18),
                     label: const Text('导入 zip'),
                   ),
+                  FilledButton.icon(
+                    onPressed: p.busy ? null : () => _importRpk(context, p),
+                    icon: const Icon(Icons.extension_outlined, size: 18),
+                    label: const Text('导入 rpk'),
+                  ),
                   FilledButton.tonalIcon(
                     onPressed: p.busy
                         ? null
@@ -498,6 +503,25 @@ Future<void> _import(
 }
 
 /// 选 zip → 自动解压；撞名时先确认再解。
+Future<void> _importRpk(BuildContext context, VelaProjects p) async {
+  final st = AppScope.of(context);
+  final profile = st.selected;
+  final r = await p.pickAndInstallRpk(imageType: profile?.imageType);
+  if (!context.mounted) {
+    return;
+  }
+  if (r == null) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('没有选 rpk')));
+    return;
+  }
+  final ok = r['ok'] == true;
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(ok
+          ? '已导入并安装 ${r['package'] ?? ''}'
+          : '导入失败：${r['msg'] ?? '未知原因'}')));
+}
+
 Future<void> _importZip(BuildContext context, VelaProjects p) async {
   final ok = await p.pickZip();
   if (!context.mounted) {
