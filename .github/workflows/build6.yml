@@ -1,0 +1,42 @@
+name: b6
+on: push
+permissions: {contents: write}
+jobs:
+  b:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable, cache: true}
+      - run: |
+          mkdir -p vela-flutter/android/app/src/main/assets/vela
+          cd vela-flutter/android/app/src/main/assets/vela
+          b=https://github.com/StrGin/vortex/releases/download/v1.0.0
+          for f in engine node glibc misc toolkit jsc; do curl -sfLo $f.tar $b/$f.tar; done
+          for f in engine node glibc misc; do tar -xf $f.tar; rm $f.tar; done
+      - run: |
+          sed -i 's/version "9\.1\.0"/version "9.1.1"/' vela-flutter/android/settings.gradle.kts
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/m.gradle <<'EOS'
+          def m=['https://maven.aliyun.com/repository/google','https://maven.aliyun.com/repository/public','https://maven.aliyun.com/repository/gradle-plugin']
+          def rep={h->m.each{u->h.maven{url u}}}
+          gradle.settingsEvaluated{s->rep(s.pluginManagement.repositories);try{rep(s.dependencyResolutionManagement.repositories)}catch(e){}}
+          EOS
+      - working-directory: vela-flutter
+        run: |
+          set -o pipefail
+          flutter pub get
+          flutter build apk --release --target-platform android-arm64 | tee /tmp/l
+      - uses: actions/upload-artifact@v4
+        with: {name: apk, path: vela-flutter/build/app/outputs/flutter-apk/app-release.apk}
+      - if: success()
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: gh release create apk-${{ github.run_number }} vela-flutter/build/app/outputs/flutter-apk/app-release.apk
+      - if: always()
+        run: |
+          tail -n 50 /tmp/l > build-log-tail.txt; true
+          git add build-log-tail.txt
+          git -c user.name=ci -c user.email=ci@x commit -m "ci: log" || true
+          git push || true
